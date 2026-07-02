@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Link Saver</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+    h1 { font-size: 1.6rem; margin-bottom: 1.5rem; }
+    form { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    input[type="url"] {
+      flex: 1; padding: .6rem .8rem; border: 1px solid #ccc;
+      border-radius: 6px; font-size: 1rem;
+    }
+    button {
+      padding: .6rem 1.2rem; border: none; border-radius: 6px;
+      background: #2563eb; color: #fff; font-size: 1rem; cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.ghost { background: #e5e7eb; color: #333; }
+    button.ghost:hover { background: #d1d5db; }
+    .filters { display: flex; gap: .5rem; margin-bottom: 1rem; align-items: center; }
+    .filters label { font-size: .9rem; color: #555; }
+    .status { font-size: .9rem; color: #666; margin-bottom: 1rem; min-height: 1.2em; }
+    ul { list-style: none; }
+    li {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: .8rem 1rem; margin-bottom: .6rem; display: flex;
+      align-items: flex-start; gap: .8rem;
+    }
+    li .info { flex: 1; }
+    li .title { font-weight: 600; word-break: break-word; }
+    li .url { font-size: .85rem; color: #2563eb; word-break: break-all; }
+    li .date { font-size: .75rem; color: #999; margin-top: .2rem; }
+    .fav-btn {
+      background: none; border: none; font-size: 1.3rem; cursor: pointer;
+      padding: 0; line-height: 1;
+    }
+    .fav-btn.active { color: #f59e0b; }
+    .empty { color: #999; text-align: center; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <h1>🔖 Link Saver</h1>
+
+  <form id="save-form">
+    <input type="url" id="url-input" placeholder="Paste a URL…" required>
+    <button type="submit">Save</button>
+  </form>
+
+  <div class="filters">
+    <label><input type="checkbox" id="fav-only"> ★ Favourites only</label>
+  </div>
+
+  <div class="status" id="status"></div>
+  <ul id="link-list"></ul>
+
+  <script>
+    const list     = document.getElementById('link-list');
+    const status   = document.getElementById('status');
+    const favOnly  = document.getElementById('fav-only');
+
+    // ── Load & render ──────────────────────────────────────────
+    async function load() {
+      const res  = await fetch('/api/links');
+      const data = await res.json();
+      render(data);
+    }
+
+    function render(links) {
+      const shown = favOnly.checked ? links.filter(l => l.favourite) : links;
+      list.innerHTML = '';
+      if (shown.length === 0) {
+        list.innerHTML = '<p class="empty">No links yet.</p>';
+        return;
+      }
+      for (const l of shown) {
+        const li = document.createElement('li');
+
+        const fav = document.createElement('button');
+        fav.className = 'fav-btn' + (l.favourite ? ' active' : '');
+        fav.textContent = l.favourite ? '★' : '☆';
+        fav.title = 'Toggle favourite';
+        fav.onclick = () => toggleFav(l.id);
+
+        const info = document.createElement('div');
+        info.className = 'info';
+        info.innerHTML = `
+          <div class="title">${escapeHtml(l.title)}</div>
+          <a class="url" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.url)}</a>
+          <div class="date">${new Date(l.saved_at).toLocaleString()}</div>
+        `;
+
+        const del = document.createElement('button');
+        del.className = 'danger';
+        del.textContent = 'Delete';
+        del.onclick = () => delLink(l.id);
+
+        li.append(fav, info, del);
+        list.append(li);
+      }
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // ── Actions ───────────────────────────────────────────────
+    document.getElementById('save-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('url-input');
+      const url   = input.value.trim();
+      if (!url) return;
+      status.textContent = 'Fetching title…';
+      try {
+        const res = await fetch('/api/links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        if (!res.ok) throw new Error((await res.json()).error || 'Failed');
+        status.textContent = 'Saved!';
+        input.value = '';
+        load();
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      }
+      setTimeout(() => status.textContent = '', 3000);
+    });
+
+    async function delLink(id) {
+      await fetch(`/api/links/${id}`, { method: 'DELETE' });
+      load();
+    }
+
+    async function toggleFav(id) {
+      await fetch(`/api/links/${id}/favourite`, { method: 'PATCH' });
+      load();
+    }
+
+    favOnly.addEventListener('change', load);
+    load();
+  </script>
+</body>
+</html>
