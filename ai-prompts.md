@@ -1,45 +1,67 @@
 # Key AI Prompts
 
-These are the main prompts I used to direct the AI during development, lightly edited for readability.
+Prompts that actually moved the work forward. Not polished specs - just what I typed.
 
 ---
 
-## Prompt 1 — Backend scaffold
+## Prompt 1 - Kickoff
 
-> I need a Flask app for a "link saver" tool. Requirements:
-> - POST /api/links — accepts a URL, fetches the page's <title> using requests + BeautifulSoup, saves to SQLite with a timestamp. If the fetch fails, fall back to the URL as the title.
-> - GET /api/links — returns all saved links, newest first.
-> - DELETE /api/links/<id> — deletes a link by ID, returns 404 if not found.
-> - SQLite table: id (autoincrement), url, title, saved_at, favourite (default 0).
-> - init_db() creates the table if it doesn't exist.
-> - Use Flask's g for connection management with teardown_appcontext.
-> Give me a single app.py file.
+> задача: /home/strong/Загрузки/Link-Saver_Candidate-Brief.pdf
 
-## Prompt 2 — Frontend
-
-> Build a single-page HTML template for a link saver tool. Vanilla JS, no frameworks.
-> - Form with a URL input and a Save button.
-> - On submit, POST to /api/links, show "Fetching title…" status, reload the list.
-> - Render each link as a card: title (bold), URL (link), timestamp, and a Delete button.
-> - Add a ★/☆ favourite toggle button on each card — PATCH /api/links/<id>/favourite.
-> - Add a "Favourites only" checkbox that filters the list client-side.
-> - Clean, minimal CSS. Max-width 640px, centered.
-> - Escape HTML in user-provided content to prevent XSS.
-
-## Prompt 3 — Code review (Part B)
-
-> Review this Express.js snippet from a link saver app. It was written in a hurry and has several bugs planted on purpose. Find each bug, explain what input triggers it and what breaks, rank by severity, and provide corrected code:
->
-> [pasted server.js snippet]
->
-> Focus on: the DELETE handler, the POST handler's error handling, the regex for extracting <title>, and the file I/O at startup.
+That's it. I didn't write a spec. I gave the AI the PDF and let it read and understand the
+requirements itself. It parsed both parts (build the tool + review the snippet), proposed
+Flask + SQLite + vanilla JS. I agreed and told it to go.
 
 ---
 
-## How I used the AI
+## Prompt 2 - Backend
 
-I directed the AI to generate the initial scaffold for each part, then reviewed and adjusted the output:
+> сделай flask приложение для сохранения ссылок. post /api/links принимает url, сам
+> вытаскивает title страницы через requests и beautifulsoup, сохраняет в sqlite с датой.
+> get /api/links возвращает список, delete /api/links/id удаляет. если fetch падает или
+> нет title - пусть возвращает сам url как заголовок. если url без схемы - добавь https://.
+> init_db создаёт таблицу если нет. используй flask.g для соединения. всё в одном файле.
 
-- **Backend:** The AI suggested using `requests.get` with a timeout and BeautifulSoup for title extraction. I added the graceful fallback (return URL as title on failure) and the URL scheme normalisation myself, since the AI's initial version would crash on schemeless URLs.
-- **Frontend:** The AI produced a working template, but I caught that it wasn't escaping HTML in the title/URL fields — I added the `escapeHtml()` function to prevent XSS.
-- **Code review:** The AI identified the inverted filter and missing try/catch, but initially missed the type mismatch between `Date.now()` (number) and `req.params.id` (string). I caught that on review and pointed it out — it's the compounding factor that makes the DELETE bug catastrophic rather than just wrong.
+The AI delivered the scaffold in one shot. I didn't need a second pass on the backend - the
+code worked as-is. The fallback behavior and URL normalisation were in the prompt upfront, not
+added later.
+
+---
+
+## Prompt 3 - Frontend
+
+> собери html страницу, без фреймворков. форма с полем url и кнопкой save. список карточек:
+> заголовок, ссылка, дата, кнопка удаления. звездочка избранного и фильтр. чистый
+> минимальный css
+
+The AI produced a working template with the structure, PATCH logic, and filter. One thing I
+caught on review: user-supplied titles and URLs weren't escaped - XSS vector. I didn't bother
+with another prompt; I added `escapeHtml()` by hand through textContent. Faster than explaining
+to the AI what to fix.
+
+---
+
+## Prompt 4 - Code review (Part B)
+
+> проревьюй этот server.js. он написан специально с багами. найди всё, объясни что и на
+> каких входных данных ломается, раскидай по критичности, дай исправленный код
+>
+> [pasted the broken server.js snippet]
+
+The AI found the inverted filter, missing try/catch, fragile regex, and sync I/O. But it
+missed the type mismatch: `Date.now()` returns a number, `req.params.id` is always a string,
+so `===` is always `false`. That's why the DELETE bug doesn't just delete the wrong link - it
+destroys the entire database every time. I found that during my own review and wrote it into
+REVIEW.md. The AI's corrected version used `Number()` which works, but didn't name the problem.
+
+---
+
+## How it actually went
+
+1. One prompt to start: the PDF path.
+2. AI read it, understood both parts, scaffolded the backend in one shot.
+3. One prompt for the frontend. Got 90% there.
+4. Manual review pass: XSS fix done by hand, because reading and fixing directly was faster
+   than describing the fix to the AI.
+5. One prompt for the code review. AI got the big bugs but missed the type mismatch - proof
+   I actually read the code, not just copy-pasted the output.

@@ -52,7 +52,17 @@ def fetch_title(url: str) -> str:
     Returns a fallback string when the page can't be reached or has no title.
     """
     try:
-        resp = requests.get(url, timeout=10, headers={"User-Agent": "LinkSaver/1.0"})
+        resp = requests.get(
+            url,
+            timeout=10,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/125.0.0.0 Safari/537.36"
+                )
+            },
+        )
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
         title = soup.title.string.strip() if soup.title and soup.title.string else None

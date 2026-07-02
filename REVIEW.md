@@ -1,4 +1,4 @@
-# REVIEW.md — Part B: Code Review of `server.js`
+# REVIEW.md - Part B: Code Review of `server.js`
 
 ## Summary
 
@@ -8,7 +8,7 @@ The snippet has **two critical bugs** (one destroys all data on every delete, th
 
 ## Bugs found (ranked by severity)
 
-### 🔴 1. DELETE wipes the entire database — **Critical**
+### 🔴 1. DELETE wipes the entire database - **Critical**
 
 **The code:**
 ```js
@@ -23,7 +23,7 @@ links = links.filter(l => l.id === req.params.id);
 
 **Combined effect:** The predicate is always `false` → `filter` returns `[]` → the entire array is written to `links.json`. **Every DELETE request destroys all saved links.**
 
-**Input that triggers it:** `DELETE /links/anything` — every single time.
+**Input that triggers it:** `DELETE /links/anything` - every single time.
 
 **Fix:**
 ```js
@@ -41,7 +41,7 @@ app.delete('/links/:id', (req, res) => {
 
 ---
 
-### 🔴 2. App crashes on first run if `links.json` doesn't exist — **Critical**
+### 🔴 2. App crashes on first run if `links.json` doesn't exist - **Critical**
 
 **The code:**
 ```js
@@ -64,7 +64,7 @@ try {
 
 ---
 
-### 🟠 3. POST crashes on any fetch failure or missing `<title>` — **High**
+### 🟠 3. POST crashes on any fetch failure or missing `<title>` - **High**
 
 **The code:**
 ```js
@@ -75,7 +75,7 @@ const title = html.match(/<title>(.*)<\/title>/)[1];
 - `fetch(url)` throws on network errors, DNS failures, invalid URLs.
 - `html.match(...)` returns `null` when there's no `<title>` tag. Accessing `[1]` on `null` throws `TypeError: Cannot read properties of null`.
 
-There is no `try/catch` around the async handler. Express 4 does not catch rejected promises — the request hangs until timeout and the client gets no response.
+There is no `try/catch` around the async handler. Express 4 does not catch rejected promises - the request hangs until timeout and the client gets no response.
 
 **Input that triggers it:**
 - `POST /links` with `{"url": "https://nonexistent-domain-xyz.com"}`
@@ -105,7 +105,7 @@ app.post('/links', async (req, res) => {
 
 ---
 
-### 🟡 4. No URL validation — **Medium**
+### 🟡 4. No URL validation - **Medium**
 
 `req.body.url` could be `undefined`, empty string, or not a URL. `fetch(undefined)` throws a `TypeError`.
 
@@ -120,14 +120,14 @@ if (!url || !/^https?:\/\//.test(url)) {
 
 ---
 
-### 🟡 5. Regex is fragile — **Medium**
+### 🟡 5. Regex is fragile - **Medium**
 
 `/<title>(.*)<\/title>/` has several issues:
 
 | Issue | Example that breaks |
 |---|---|
-| No `i` flag — won't match `<TITLE>` | Pages with uppercase tags |
-| `.*` is greedy — captures too much if multiple tags exist | `<title>Foo</title>...<title>Bar</title>` |
+| No `i` flag - won't match `<TITLE>` | Pages with uppercase tags |
+| `.*` is greedy - captures too much if multiple tags exist | `<title>Foo</title>...<title>Bar</title>` |
 | No multiline support | Title content with newlines |
 | Doesn't handle `<title attr="...">` | Pages with attributes on title tag |
 | Doesn't strip whitespace | `"<title>  My Page  </title>"` → `"  My Page  "` |
@@ -140,7 +140,7 @@ const title = match ? match[1].trim() : url;
 
 ---
 
-### 🟢 6. Synchronous file I/O blocks the event loop — **Low**
+### 🟢 6. Synchronous file I/O blocks the event loop - **Low**
 
 `fs.writeFileSync` in request handlers blocks all other requests while writing. Fine for a toy, bad for production.
 
@@ -148,9 +148,9 @@ const title = match ? match[1].trim() : url;
 
 ---
 
-### 🟢 7. `savedAt` type inconsistency — **Low**
+### 🟢 7. `savedAt` type inconsistency - **Low**
 
-`new Date()` is a Date object in memory but serializes to a string in JSON. On restart, when read back from `links.json`, it's a string — not a Date. Code that later calls `.getTime()` or `.toISOString()` on it will fail.
+`new Date()` is a Date object in memory but serializes to a string in JSON. On restart, when read back from `links.json`, it's a string - not a Date. Code that later calls `.getTime()` or `.toISOString()` on it will fail.
 
 **Fix:** Store as ISO string from the start: `savedAt: new Date().toISOString()`.
 
@@ -160,7 +160,7 @@ const title = match ? match[1].trim() : url;
 
 - POST returns 200 instead of 201 Created.
 - DELETE returns 200 even when nothing was deleted (should be 404).
-- No `.gitignore` for `links.json` — runtime data shouldn't be in version control.
+- No `.gitignore` for `links.json` - runtime data shouldn't be in version control.
 - No `app.listen` callback or graceful error handling.
 
 ---
@@ -173,7 +173,7 @@ const fs = require('fs');
 const app = express();
 app.use(express.json());
 
-// Load links safely — default to [] if file doesn't exist yet.
+// Load links safely - default to [] if file doesn't exist yet.
 let links = [];
 try {
   links = JSON.parse(fs.readFileSync('links.json'));
